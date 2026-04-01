@@ -12,10 +12,13 @@ import torch
 import fiftyone as fo
 from fiftyone.core.models import Model
 
+from device import get_device
+
 
 class CLIPSegZeroShotModel(Model):
     def __init__(self, config):
         self.candidate_labels = config.get("categories", None)
+        self.device = get_device()
 
         from transformers import CLIPSegProcessor, CLIPSegForImageSegmentation
 
@@ -25,6 +28,7 @@ class CLIPSegZeroShotModel(Model):
         self.model = CLIPSegForImageSegmentation.from_pretrained(
             "CIDAS/clipseg-rd64-refined"
         )
+        self.model.to(self.device)
 
     @property
     def media_type(self):
@@ -37,11 +41,12 @@ class CLIPSegZeroShotModel(Model):
             padding="max_length",
             return_tensors="pt",
         )
+        inputs = {k: v.to(self.device) for k, v in inputs.items()}
         with torch.no_grad():
             outputs = self.model(**inputs)
         preds = outputs.logits.unsqueeze(1)
         # pylint: disable=no-member
-        mask = torch.argmax(preds, dim=0).squeeze().numpy()
+        mask = torch.argmax(preds, dim=0).squeeze().cpu().numpy()
         return fo.Segmentation(mask=mask)
 
     def predict(self, args):
@@ -61,13 +66,17 @@ class GroupViTZeroShotModel(Model):
     def __init__(self, config):
         cats = config.get("categories", None)
         self.candidate_labels = [f"a photo of a {cat}" for cat in cats]
+        self.device = get_device()
 
         from transformers import AutoProcessor, GroupViTModel
 
         self.processor = AutoProcessor.from_pretrained(
             "nvidia/groupvit-gccyfcc"
         )
-        self.model = GroupViTModel.from_pretrained("nvidia/groupvit-gccyfcc")
+        self.model = GroupViTModel.from_pretrained(
+            "nvidia/groupvit-gccyfcc"
+        )
+        self.model.to(self.device)
 
     @property
     def media_type(self):
@@ -80,11 +89,14 @@ class GroupViTZeroShotModel(Model):
             padding="max_length",
             return_tensors="pt",
         )
+        inputs = {k: v.to(self.device) for k, v in inputs.items()}
         with torch.no_grad():
-            outputs = self.model(**inputs, output_segmentation=True)
+            outputs = self.model(
+                **inputs, output_segmentation=True
+            )
         preds = outputs.segmentation_logits.squeeze()
         # pylint: disable=no-member
-        mask = torch.argmax(preds, dim=0).numpy()
+        mask = torch.argmax(preds, dim=0).cpu().numpy()
         return fo.Segmentation(mask=mask)
 
     def predict(self, args):

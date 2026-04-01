@@ -48,18 +48,7 @@ EVA_CLIP_MODELS = [
 
 AIMV2_MODELS = ["aimv2-large-patch14-224-lit"]
 
-def get_device():
-    """Helper function to determine the best available device."""
-    if torch.cuda.is_available():
-        device = "cuda"
-        print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
-    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        device = "mps"
-        print("Using Apple Silicon (MPS) device")
-    else:
-        device = "cpu"
-        print("Using CPU device")
-    return device
+from device import get_device
 
 
 def CLIPZeroShotModel(config):
@@ -418,7 +407,7 @@ class AIMV2ZeroShotModel(Model):
         from transformers import AutoProcessor, AutoModel
 
         # Set up device
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = get_device()
 
         # Initialize model and processor
         self.processor = AutoProcessor.from_pretrained(

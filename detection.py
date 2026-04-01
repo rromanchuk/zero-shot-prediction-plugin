@@ -33,9 +33,13 @@ class OwlViTZeroShotModel(Model):
         self.candidate_labels = config.get("categories", None)
 
         from transformers import pipeline
+        from device import get_device
 
+        device = get_device()
         self.model = pipeline(
-            model=self.checkpoint, task="zero-shot-object-detection"
+            model=self.checkpoint,
+            task="zero-shot-object-detection",
+            device=device,
         )
 
     @property
